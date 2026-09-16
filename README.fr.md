@@ -431,7 +431,9 @@ style, et le mood.
   avant.
 - Les moteurs comprennent aussi la syntaxe (protocole CLI) pour les textes qu'on leur
   envoie directement : consignes de retouche et prompts d'inpaint.
-- **Improve** (Ollama) ne protège pas encore les groupes : vérifiez le résultat.
+- **Improve** (Ollama) garde les groupes ; si un modèle les perd quand même, un avertissement le signale.
+  Le bouton **✎** à côté de ✨ Improve (texte de case, description de fiche) ajoute vos
+  propres consignes pour une seule réécriture, jamais sauvegardées.
 
 ## Tests
 

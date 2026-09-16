@@ -554,7 +554,9 @@ negative, the style suffixes and negative, and the mood.
 - A panel **without** any group keeps seed `-1` and is sent exactly as before.
 - The engines understand the syntax too (CLI protocol), for the texts sent to them
   directly: Edit instructions and inpaint prompts.
-- **Improve** (Ollama) does not protect the groups yet: check the result.
+- **Improve** (Ollama) keeps the groups; if a model drops them anyway, a warning says so.
+  The **✎** button next to ✨ Improve (panel text, casting description) adds your own
+  directives for one rewrite, never saved.
 
 ## Architecture
 
