@@ -207,9 +207,11 @@ class Studio:
 
     def op_improve(self, data):
         """✨ Improve du texte d'une case via Ollama (config 'ollama').
-        Warning explicite si le modele a perdu un @Name ou un <lora:>."""
+        Warning explicite si le modele a perdu un @Name, un <lora:> ou la
+        syntaxe {a|b|c}. `directives`: consignes libres pour CET appel."""
         return c2c_ollama.improve(str(data.get("text") or ""),
-                                  self.config.get("ollama"))
+                                  self.config.get("ollama"),
+                                  directives=str(data.get("directives") or ""))
 
     def op_config(self, _data):
         """Reglages pour la modale ⚙: moteur par defaut, moteurs connus,

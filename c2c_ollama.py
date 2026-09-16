@@ -1,19 +1,27 @@
 """comics2crispz - optional Ollama helper: improve a panel description.
 
-Same idea as crispz-studio's 'Improve prompt', standalone (stdlib urllib, no
+Same idea as crispz-studio's 'Improve prompt', standalone (no
 cz_ollama import): comics2crispz talks to the LOCAL Ollama service directly.
 Config (config.json): {"ollama": {"url": "http://127.0.0.1:11434",
 "model": ""}} - empty model = first installed model.
 
 Never raises: every function returns {ok: true, ...} or {ok: false, error}
 with a plain-language message (the SPA shows it as-is to non-dev users).
+
+Transport, thinking cleanup, syntax note and directives come from
+prompt_improve.py, the Improve module shared by the crispz family: system
+proxy variables ignored (Ollama is local), a configured 'localhost' rewritten
+to 127.0.0.1, `think` dropped and replayed on HTTP 400. The panel instruction
+below stays specific to comics2crispz (a panel description, @Name casting).
 """
 
 import json
 import re
-import urllib.request
 
-DEFAULT_URL = "http://127.0.0.1:11434"
+import prompt_improve
+from prompt_variants import uses_dynamic_syntax
+
+DEFAULT_URL = prompt_improve.DEFAULT_ENDPOINT
 
 # Regle stricte @Name / <lora:>: l'amelioration ne doit JAMAIS perdre le
 # casting ni les tags - et si le modele le fait quand meme, improve() le
@@ -30,12 +38,16 @@ INSTRUCTION = (
 _AT = re.compile(r"@[A-Za-z0-9_\-]+")
 
 
+def _url(cfg):
+    """URL Ollama de la config, normalisee (defaut 127.0.0.1, localhost reecrit)."""
+    return prompt_improve.normalize_endpoint((cfg or {}).get("url") or DEFAULT_URL)
+
+
 def models(cfg, timeout=5):
     """Liste des modeles installes. Sert aussi de 'Test connection'."""
-    url = ((cfg or {}).get("url") or DEFAULT_URL).rstrip("/")
+    url = _url(cfg)
     try:
-        with urllib.request.urlopen(url + "/api/tags", timeout=timeout) as r:
-            data = json.loads(r.read().decode("utf-8"))
+        data = prompt_improve.http("/api/tags", base=url, timeout=timeout)
         names = [m.get("name") for m in data.get("models") or [] if m.get("name")]
         return {"ok": True, "url": url, "models": names}
     except Exception as e:
@@ -47,7 +59,7 @@ def models(cfg, timeout=5):
 def _resolve_model(cfg):
     """(url, model|None, err|None) - modele de la config ou premier installe."""
     cfg = cfg or {}
-    url = (cfg.get("url") or DEFAULT_URL).rstrip("/")
+    url = _url(cfg)
     model = (cfg.get("model") or "").strip()
     if model:
         return url, model, None
@@ -108,15 +120,11 @@ def fun_book(title, pages, layout_counts, cfg, concept="", language="",
         f"1-3 short lines per panel, not every panel needs dialogue\n"
         f"- no text or lettering described inside the image prompts")
     try:
-        req = urllib.request.Request(
-            url + "/api/generate",
-            data=json.dumps({"model": model, "stream": False,
-                             "format": "json",
-                             "keep_alive": (cfg or {}).get("keep_alive", 0),
-                             "prompt": prompt}).encode("utf-8"),
-            headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            res = json.loads(r.read().decode("utf-8"))
+        res = prompt_improve.http(
+            "/api/generate",
+            {"model": model, "stream": False, "format": "json",
+             "keep_alive": (cfg or {}).get("keep_alive", 0), "prompt": prompt},
+            base=url, timeout=timeout)
         outline = json.loads(res.get("response") or "{}")
     except Exception as e:
         return {"ok": False,
@@ -153,73 +161,62 @@ def ask(question, context, cfg, timeout=180):
               + (context or "somewhere in the app").strip()
               + "\n\nQuestion: " + question)
     try:
-        req = urllib.request.Request(
-            url + "/api/generate",
-            data=json.dumps({"model": model, "stream": False,
-                             "keep_alive": (cfg or {}).get("keep_alive", 0),
-                             "prompt": prompt}).encode("utf-8"),
-            headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            res = json.loads(r.read().decode("utf-8"))
+        res = prompt_improve.http(
+            "/api/generate",
+            {"model": model, "stream": False,
+             "keep_alive": (cfg or {}).get("keep_alive", 0), "prompt": prompt},
+            base=url, timeout=timeout)
     except Exception as e:
         return {"ok": False,
                 "error": f"Ollama call failed ({model} at {url}): {e}"}
-    raw = res.get("response") or ""
-    if "</think>" in raw:
-        raw = raw.rsplit("</think>", 1)[1]
-    raw = re.sub(r"<think>[\s\S]*?(?:</think>|$)", "", raw,
-                 flags=re.IGNORECASE)
-    answer = raw.strip()
+    answer = prompt_improve.strip_thinking(res.get("response") or "")
     if not answer:
         return {"ok": False, "error": f"empty answer from {model}"}
     return {"ok": True, "answer": answer, "model": model}
 
 
-def improve(text, cfg, timeout=180):
+def improve(text, cfg, timeout=180, directives=None):
     """Ameliore une description de case. Renvoie {ok, improved, model,
-    warnings?} - warning si le modele a perdu un @Name ou un tag <lora:>."""
+    warnings?} - warning si le modele a perdu un @Name, un tag <lora:> ou la
+    syntaxe {a|b|c} / __wildcard__.
+    `directives`: consignes libres de l'utilisateur pour CET appel (jamais
+    sauvegardees), ajoutees a la consigne; en cas de conflit elles gagnent."""
     text = (text or "").strip()
     if not text:
         return {"ok": False,
                 "error": "nothing to improve - write a first draft in the box"}
     cfg = cfg or {}
-    url = (cfg.get("url") or DEFAULT_URL).rstrip("/")
-    model = (cfg.get("model") or "").strip()
-    if not model:
-        m = models(cfg, timeout=5)
-        if not m.get("ok"):
-            return m
-        if not m["models"]:
-            return {"ok": False,
-                    "error": "Ollama runs but has no model installed - e.g. "
-                             "run: ollama pull llama3.2"}
-        model = m["models"][0]
+    url, model, err = _resolve_model(cfg)
+    if err:
+        return err
+    # Ordre des blocs (famille crispz): note de syntaxe, puis directives, puis le
+    # texte. La consigne des cases n'a pas de libelle PROMPT: -> ajout en fin.
+    tpl = INSTRUCTION
+    if uses_dynamic_syntax(text):
+        tpl = prompt_improve._insert_before_label(tpl, prompt_improve.SYNTAX_NOTE)
+    directives = (directives or "").strip()
+    if directives:
+        tpl = prompt_improve._insert_before_label(
+            tpl, prompt_improve.DIRECTIVES_HEAD + directives)
     try:
-        req = urllib.request.Request(
-            url + "/api/generate",
+        res = prompt_improve.http(
+            "/api/generate",
             # keep_alive 0 par defaut: le modele est DECHARGE de la VRAM des
             # la reponse. Le GPU est partage avec le moteur de dessin - un
             # LLM de 6 GB qui traine 5 min fait s'effondrer la generation
             # d'images (CUDA bascule en RAM systeme, ~10x plus lent). Config
             # ollama.keep_alive (ex. "5m") pour qui enchaine les Improve.
-            data=json.dumps({"model": model, "stream": False,
-                             "keep_alive": cfg.get("keep_alive", 0),
-                             "prompt": INSTRUCTION + "\n\nDescription:\n"
-                                       + text}).encode("utf-8"),
-            headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            res = json.loads(r.read().decode("utf-8"))
+            {"model": model, "stream": False, "think": False,
+             "keep_alive": cfg.get("keep_alive", 0),
+             "options": {"temperature": float(cfg.get("temperature", 0.7))},
+             "prompt": tpl + "\n\nDescription:\n" + text},
+            base=url, timeout=timeout)
     except Exception as e:
         return {"ok": False,
                 "error": f"Ollama call failed ({model} at {url}): {e}"}
-    raw = res.get("response") or ""
-    # Modeles "thinking" (Qwen3+, DeepSeek-R1...): le raisonnement
-    # <think>...</think> ne doit JAMAIS finir dans le prompt. On garde ce qui
-    # suit le dernier </think>, puis on purge tout bloc residuel.
-    if "</think>" in raw:
-        raw = raw.rsplit("</think>", 1)[1]
-    raw = re.sub(r"<think>[\s\S]*?(?:</think>|$)", "", raw,
-                 flags=re.IGNORECASE)
+    # Modeles "thinking" (Qwen3+, DeepSeek-R1...): le raisonnement ne doit
+    # JAMAIS finir dans le prompt.
+    raw = prompt_improve.strip_thinking(res.get("response") or "")
     out = " ".join(raw.strip().strip('"').split())
     if not out:
         return {"ok": False,
@@ -229,6 +226,8 @@ def improve(text, cfg, timeout=180):
     lost = sorted(set(_AT.findall(text)) - set(_AT.findall(out)))
     if "<lora:" in text.lower() and "<lora:" not in out.lower():
         lost.append("<lora:...> tag")
+    if uses_dynamic_syntax(text) and not uses_dynamic_syntax(out):
+        lost.append("the {a|b|c} / __wildcard__ syntax")
     if lost:
         reply["warnings"] = [f"the model dropped {', '.join(lost)} - put "
                              f"them back, or Improve again"]

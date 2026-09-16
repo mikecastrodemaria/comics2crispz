@@ -510,7 +510,13 @@ Bruno (think): Of course...
           <textarea id="bdesc" rows="3" placeholder="a 10-year-old girl with long black hair, grey coat, satchel, red boots"></textarea>
           <div class="row" style="margin-top:6px">
             <button id="bimprove" title="Ollama enriches the description (visual only)">✨ Improve</button>
+            <button id="bimprovedirbtn" title="Improve with your own directives for this rewrite">✎</button>
             <button id="bimproveundo" style="display:none">↩ Undo</button>
+          </div>
+          <div id="bimprovedirbox" style="display:none;margin-top:6px">
+            <textarea id="bimprovedirs" rows="2"
+              placeholder="Directives for this rewrite, e.g. steampunk outfit, keep it under 30 words"></textarea>
+            <button id="bimprovedirgo">✨ Improve with these directives</button>
           </div>
         </div>
         <div class="grid2">
@@ -844,8 +850,15 @@ Bruno (think): Of course...
             <div class="row" style="margin-top:6px">
               <button id="improvebtn"
                       title="Ollama rewrites your draft into a richer visual prompt (keeps the @Names)">✨ Improve</button>
+              <button id="improvedirbtn"
+                      title="Improve with your own directives for this rewrite (more cinematic, under 40 words…)">✎</button>
               <button id="undoimprove" style="display:none"
                       title="Back to your text before Improve">↩ Undo</button>
+            </div>
+            <div id="improvedirbox" style="display:none;margin-top:6px">
+              <textarea id="improvedirs" rows="2"
+                placeholder="Directives for this rewrite, e.g. more cinematic, night scene, under 40 words"></textarea>
+              <button id="improvedirgo">✨ Improve with these directives</button>
             </div>
           </div>
           <div class="field">
@@ -2899,18 +2912,27 @@ async function addChapter(){
 
 /* ---------- ✨ Improve (Ollama) ---------- */
 let PREVTEXT = null;
-$('improvebtn').onclick = async () => {
+// Directives: free text for ONE rewrite, never saved. ✎ opens the box; the
+// plain ✨ Improve keeps its one-click behaviour.
+async function improvePanel(directives){
   const cur = $('pntext').value;
-  const res = await api('improve', {text: cur}, 'Asking Ollama…');
+  const res = await api('improve', {text: cur, directives: directives || ''},
+                        'Asking Ollama…');
   if(!res) return;
   PREVTEXT = cur;
   $('pntext').value = res.improved;
   $('undoimprove').style.display = '';
   const warn = (res.warnings || []).join(' · ');
-  status('✨ Improved by ' + res.model +
+  status('✨ Improved by ' + res.model + (directives ? ' with your directives' : '') +
          ' — check the text, then Save or Regenerate' +
          (warn ? '  ⚠ ' + warn : ''), warn ? 'warn' : 'ok');
+}
+$('improvebtn').onclick = () => improvePanel('');
+$('improvedirbtn').onclick = () => {
+  const box = $('improvedirbox');
+  box.style.display = box.style.display === 'none' ? '' : 'none';
 };
+$('improvedirgo').onclick = () => improvePanel($('improvedirs').value);
 $('undoimprove').onclick = () => {
   if(PREVTEXT !== null){ $('pntext').value = PREVTEXT; PREVTEXT = null; }
   $('undoimprove').style.display = 'none';
@@ -3275,16 +3297,26 @@ $('bdelete').onclick = async () => {
   status('@' + res.deleted + ' deleted' + (res.orphans ? ' — ' + res.orphans +
          ' panel(s) still mention it (shown as unknown)' : ''), res.orphans ? 'warn' : 'ok');
 };
-$('bimprove').onclick = async () => {
+async function improveCast(directives){
   const before = $('bdesc').value;
   const res = await api('improve', {text: 'visual description of a comic ' +
-    (BTAB === 'setting' ? 'setting (place)' : 'character') + ', looks only: ' + before},
+    (BTAB === 'setting' ? 'setting (place)' : 'character') + ', looks only: ' + before,
+    directives: directives || ''},
     'Asking Ollama…');
-  if(!res || !res.text) return;
+  // the reply field is 'improved' (reading res.text left the box unchanged)
+  if(!res || !res.improved) return;
   $('bdesc').dataset.before = before;
-  $('bdesc').value = res.text.replace(/^visual description[^:]*:\s*/i, '');
+  $('bdesc').value = res.improved.replace(/^visual description[^:]*:\s*/i, '');
   $('bimproveundo').style.display = '';
+  const warn = (res.warnings || []).join(' · ');
+  if(warn) status('⚠ ' + warn, 'warn');
+}
+$('bimprove').onclick = () => improveCast('');
+$('bimprovedirbtn').onclick = () => {
+  const box = $('bimprovedirbox');
+  box.style.display = box.style.display === 'none' ? '' : 'none';
 };
+$('bimprovedirgo').onclick = () => improveCast($('bimprovedirs').value);
 $('bimproveundo').onclick = () => {
   $('bdesc').value = $('bdesc').dataset.before || '';
   $('bimproveundo').style.display = 'none';
