@@ -1671,6 +1671,10 @@ class Studio:
                 warnings.append(f"{panel['id']}: empty panel text - skipped "
                                 f"(write the panel description first)")
                 continue
+            # Variantes {a|b|c}: seed du panneau fixee sur le VRAI projet (et donc
+            # sauvegardee avec lui) avant toute copie storyboard, pour que le
+            # croquis et le rendu final tirent les memes options.
+            cz_comic.panel_seed(project, page, panel)
             storyboard = bool(data.get("storyboard"))
             if storyboard:
                 # 🎞 profil storyboard: croquis rapide pour valider decoupage,
@@ -1727,8 +1731,10 @@ class Studio:
             # casting recoit la passe visages (ADetailer cote moteur).
             # Absent sinon -> reglage par defaut de l'outil. Mains: opt-in
             # global (config detail_hands: paquet ultralytics optionnel).
+            # sur le texte DEVELOPPE: '{@Lea|@Decor}' ne cite que l'option tiree
             used = cz_comic.resolve_casting(
-                panel.get("text") or "", project.get("casting"))["used"]
+                cz_comic._expand_text(panel.get("text") or "", spec["seed"]),
+                project.get("casting"))["used"]
             if any((project.get("casting", {}).get(u) or {})
                    .get("kind", "character") == "character" for u in used) \
                     and not storyboard:
@@ -1758,6 +1764,12 @@ class Studio:
                 pn = cz_comic.find_panel(project, cid, pid, panel["id"])
                 pn["image"] = dst
                 pn["status"] = "rendered"
+                # Variantes {a|b|c}: la seed fixee par cz_comic.panel_seed vit sur
+                # la copie en memoire; sans ce report, la relecture la perdrait et
+                # le rendu suivant tirerait d'autres options.
+                if (panel.get("seed") is not None and int(panel["seed"]) >= 0
+                        and (pn.get("seed") is None or int(pn["seed"]) < 0)):
+                    pn["seed"] = int(panel["seed"])
                 pn["style_sig"] = ("storyboard" if storyboard else
                                    c2c_state.style_signature(project, page))
                 if storyboard:
