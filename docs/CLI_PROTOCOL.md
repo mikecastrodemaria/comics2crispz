@@ -101,6 +101,20 @@ Rules:
 - A prompt that contains ONLY lora tags = error, exit 2 (describe the image
   too).
 
+### variants `{a|b|c}`
+
+- `prompt` and `negative` may carry *dynamic prompts* variant groups
+  (`{a|b|c}`, `{a|}`, `{2$$a|b|c}`, `{1-3$$a|b|c}`, `{2$$ and $$a|b|c}`,
+  nesting), plus `__wildcards__`. The tool expands them at run time, bound to
+  `seed_used` (index 0: one image per call), groups before wildcards. A text
+  without group or placeholder is used unchanged.
+- `<lora:...>` tags inside a group are read AFTER the expansion: only the
+  picked option brings its LoRA. (A prompt without group keeps the
+  validation-time extraction above.)
+- A caller that must know the pick in advance expands on its own side and
+  sends a concrete seed (comics2crispz does, to resolve `@Name` casting on
+  the picked option only).
+
 ### refs (v2) — character consistency
 
 - `refs` = **local absolute file paths** (the protocol is machine-local).
@@ -135,7 +149,8 @@ op/protocol · `4` no route.
 `route`: `"remote"` (through the instance) or `"local"` (loaded in this
 process) — essential diagnostics when timings blow up. `seed_used` is always
 the concrete seed (a `-1` is resolved BEFORE generating, same rule as the
-UI, so every image is replayable).
+UI, so every image is replayable). `upscale` returns it too: its refine pass
+and the `{a|b|c}` picks of its prompt draw from it.
 
 ## 5. `caps`
 

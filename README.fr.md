@@ -403,6 +403,36 @@ agit sur exactement cette liste (dessiner, redessiner, composer). Rien n'est
 régénéré automatiquement. En vue Page, **🔒 lock** sur une case la protège de
 tout « generate missing » / « redraw all » ; seul son propre Regenerate y touche.
 
+## Variantes `{a|b|c}`
+
+Tous les textes qui composent le prompt d'une case acceptent les groupes de variantes
+*dynamic prompts*, la syntaxe commune à toute la famille crispz : le texte de la case,
+la description ou le négatif d'une fiche de casting, les suffixes et le négatif du
+style, et le mood.
+
+```
+{a|b|c}            une option, tirée au hasard (liée à la seed) ou dans l'ordre
+{a|}               une option vide : une chance sur deux de ne rien mettre
+{2$$a|b|c}         deux options distinctes, jointes par ", "
+{1-3$$a|b|c}       entre une et trois options
+{2$$ and $$a|b|c}  séparateur personnalisé entre les options choisies
+{a|{b|c}}          les groupes s'imbriquent, le plus interne en premier
+```
+
+- **Avant le casting** : les groupes sont développés dans comics2crispz, avant le
+  remplacement des `@Nom`. `{@Lea|@Sam} attend sous la pluie` ne cite qu'un seul
+  personnage : seuls ses refs, ses LoRA et son négatif partent au moteur, et la passe
+  visages le suit.
+- **Une seed fixe** : une case qui utilise un groupe et dont la seed vaut `-1` reçoit
+  une seed concrète, écrite dans `project.json` à son premier rendu. Storyboard, rendu
+  final, Variation et passe de détail à l'impression tirent alors les mêmes options.
+  Remettez la seed de la case à `-1` pour tirer à nouveau.
+- Une case **sans** groupe garde la seed `-1` et part au moteur exactement comme
+  avant.
+- Les moteurs comprennent aussi la syntaxe (protocole CLI) pour les textes qu'on leur
+  envoie directement : consignes de retouche et prompts d'inpaint.
+- **Improve** (Ollama) ne protège pas encore les groupes : vérifiez le résultat.
+
 ## Tests
 
 ```bat

@@ -529,6 +529,33 @@ A second book built the same way, with a recurring character across all six page
 📖 **[Four Billion Reasons](docs/four-billion-reasons.pdf)** (project
 `books/klein-genesis/`).
 
+## Variants `{a|b|c}`
+
+Every text that builds a panel prompt accepts *dynamic prompts* variant groups, the
+syntax shared by the whole crispz family: the panel text, a casting description or
+negative, the style suffixes and negative, and the mood.
+
+```
+{a|b|c}            one option, picked at random (seed-bound) or in order
+{a|}               an empty option: one chance in two of nothing
+{2$$a|b|c}         two distinct options, joined with ", "
+{1-3$$a|b|c}       between one and three options
+{2$$ and $$a|b|c}  custom separator between the picked options
+{a|{b|c}}          groups nest, innermost first
+```
+
+- **Before the casting**: groups resolve in comics2crispz, before `@Name` is replaced.
+  `{@Lea|@Sam} waits in the rain` cites ONE character: only its refs, LoRAs and
+  negative reach the engine, and the face pass follows it.
+- **A fixed seed**: a panel that uses a group and has seed `-1` gets a concrete seed
+  written into `project.json` at its first render. Storyboard, final render,
+  Variation and the print detail pass then pick the same options. Set the panel seed
+  back to `-1` to draw again.
+- A panel **without** any group keeps seed `-1` and is sent exactly as before.
+- The engines understand the syntax too (CLI protocol), for the texts sent to them
+  directly: Edit instructions and inpaint prompts.
+- **Improve** (Ollama) does not protect the groups yet: check the result.
+
 ## Architecture
 
 ```
