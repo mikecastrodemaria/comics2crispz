@@ -641,6 +641,24 @@ def ensure(engines, name, swap=False):
         print(f"[engines] '{other.name}' stopped to free the GPU for "
               f"'{e.name}'", flush=True)
         other.stop()
+    else:
+        # A family app the USER started (any configured engine answering at
+        # its url) also holds the GPU - never launch a second app on top of
+        # it, and never stop someone else's session: refuse plainly.
+        # (Incident 2026-11-30: minimax was running by hand, launching
+        # another engine piled a second model onto the GPU.)
+        for e2 in (engines or {}).values():
+            if e2 is e or not e2.url:
+                continue
+            if e2.started_by_us():
+                continue                     # ours: handled above
+            if e2.alive(ttl=5):
+                return e, {"ok": False, "error":
+                           f"engine '{e2.name}' is running at {e2.url} and "
+                           f"holds the GPU - two family apps do not fit on "
+                           f"one GPU, and Comic Studio never stops an app "
+                           f"it did not start. Close it yourself, or switch "
+                           f"this book to '{e2.name}' (⚙)"}
     r = e.launch(wait=True)
     if swap and other is not None and other is not e and r.get("ok"):
         r = dict(r, swapped=other.name)

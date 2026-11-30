@@ -254,8 +254,20 @@ class Studio:
         """Reglages pour la modale ⚙: moteur par defaut, moteurs connus,
         Ollama (url/modele + etat live: joignable, modeles installes)."""
         oll = self.config.get("ollama") or {}
+        # engines_cfg: the editable fields of each engine for the ⚙ cards
+        # (czp/tool are preserved server-side on save, not edited there)
+        ecfg = {}
+        for n, e in (self.config.get("engines") or {}).items():
+            if isinstance(e, dict):
+                ecfg[n] = {"url": e.get("url") or "",
+                           "dir": e.get("dir") or "",
+                           "python": e.get("python") or "",
+                           "launch": e.get("launch", True),
+                           "czp": bool(e.get("czp")),
+                           "tool": e.get("tool") or ""}
         return {"ok": True, "engine": self.config.get("engine"),
                 "engines": sorted(self.engines),
+                "engines_cfg": ecfg,
                 "ollama": {"url": oll.get("url") or c2c_ollama.DEFAULT_URL,
                            "model": oll.get("model") or ""},
                 "ollama_status": c2c_ollama.models(oll)}
@@ -267,9 +279,42 @@ class Studio:
             # Base = la config COURANTE (pas une relecture disque: elle
             # ecraserait ce que le serveur tient deja, p.ex. en tests).
             cfg = dict(self.config)
+            # Engine cards of the ⚙ dialog (dataset-studio editor): the UI
+            # edits name/url/dir/python/launch; czp/tool/boot_timeout of an
+            # entry keeping its name are PRESERVED, never silently lost.
+            engs = data.get("engines")
+            if isinstance(engs, dict):
+                old = cfg.get("engines") or {}
+                new = {}
+                for n, e in engs.items():
+                    n = str(n or "").strip()
+                    if not n or not isinstance(e, dict):
+                        continue
+                    kept = dict(old.get(n) or {})
+                    kept["url"] = str(e.get("url") or "").strip()
+                    d = str(e.get("dir") or "").strip()
+                    if d:
+                        kept["dir"] = d
+                    else:
+                        kept.pop("dir", None)
+                    p = str(e.get("python") or "").strip()
+                    if p:
+                        kept["python"] = p
+                    else:
+                        kept.pop("python", None)
+                    kept["launch"] = bool(e.get("launch", True))
+                    new[n] = kept
+                if not new:
+                    return {"ok": False,
+                            "error": "at least one engine is required"}
+                cfg["engines"] = new
+                if cfg.get("engine") not in new:
+                    cfg["engine"] = next(iter(new))
             eng = data.get("engine")
             if eng:
-                if eng not in self.engines:
+                known = cfg.get("engines") if isinstance(engs, dict) \
+                    else self.engines
+                if eng not in known:
                     return {"ok": False,
                             "error": f"unknown engine '{eng}' (config.json "
                                      f"'engines')"}

@@ -1,5 +1,5 @@
 {
-  "_help": "Copy to config.json (gitignored) and edit - or just use the gear (settings) button in the app, which writes this file for you. 'engines' lists the crispz-family tools comics2crispz can drive through the CLI protocol v1 (docs/CLI_PROTOCOL.md): 'url' = the app instance (preferred route: warm model, shared queue), 'dir' = its install folder so Comic Studio can START the app itself when nothing answers (dataset-studio launcher: the port of 'url' is passed as GRADIO_SERVER_PORT, the boot log goes to logs/<name>.log), 'launch' = allow that start (default true when 'dir' is set), 'python' = optional explicit interpreter (default: <dir>/.venv, then <dir>/env, then py -3), 'czp' = the tool's czp.bat for the cold CLI path, 'tool' = expected identity when the config name differs from the app's tool name. Give each engine ITS OWN port: two family apps on 7860 cannot coexist, and two running at once do not fit on one GPU anyway (Comic Studio starts one at a time and stops the one it started before launching another). 'engine' = default engine name. 'ollama' = local Ollama service used by the panel-text Improve button (empty model = first installed one; keep_alive defaults to 0 so the LLM is unloaded from VRAM right after each Improve - the GPU is shared with the drawing engine; set e.g. \"5m\" if you chain many Improves).",
+  "_help": "Copy to config.json (gitignored) and edit - or just use the gear (settings) button in the app, which writes this file for you (engine cards: Name / URL / Folder / Python / auto-launch, like dataset-studio). 'engines' lists the crispz-family tools comics2crispz can drive through the CLI protocol v1 (docs/CLI_PROTOCOL.md): 'url' = the app instance (preferred route: warm model, shared queue), 'dir' = its install folder so Comic Studio can START the app itself when nothing answers (dataset-studio launcher: the port of 'url' is passed as GRADIO_SERVER_PORT, the boot log goes to logs/<name>.log), 'launch' = allow that start, 'python' = optional explicit interpreter (default: <dir>/.venv, then <dir>/env, then py -3), 'czp' = the tool's czp.bat for the cold CLI path, 'tool' = expected identity when the config name differs from the app's tool name. Give each engine ITS OWN port, THE SAME as in your crispz-dataset-studio config, so both studios see the same running instances; two family apps on 7860 cannot coexist, and two running at once do not fit on one GPU anyway (Comic Studio starts one at a time and stops the one it started before launching another). 'engine' = default engine name. 'ollama' = local Ollama service used by the panel-text Improve button (empty model = first installed one; keep_alive defaults to 0 so the LLM is unloaded from VRAM right after each Improve - the GPU is shared with the drawing engine; set e.g. \"5m\" if you chain many Improves).",
   "engine": "klein",
   "detail_hands": false,
   "ollama": {
@@ -25,40 +25,40 @@
       "czp": "D:/Github/crispz-flux3/czp.bat",
       "launch": true
     },
-    "studio": {
-      "dir": "D:/Github/crispz-studio",
-      "url": "http://127.0.0.1:7864",
-      "czp": "D:/Github/crispz-studio/czp.bat",
-      "launch": true
-    },
-    "krea": {
-      "dir": "D:/Github/crispz-krea",
-      "url": "http://127.0.0.1:7865",
-      "czp": "D:/Github/crispz-krea/czp.bat",
-      "launch": true
-    },
-    "krea2": {
-      "dir": "D:/Github/crispz-krea2",
-      "url": "http://127.0.0.1:7866",
-      "czp": "D:/Github/crispz-krea2/czp.bat",
-      "launch": true
-    },
     "moss": {
       "dir": "D:/Github/crispz-moss",
-      "url": "http://127.0.0.1:7867",
+      "url": "http://127.0.0.1:7864",
       "czp": "D:/Github/crispz-moss/czp.bat",
-      "launch": true
-    },
-    "minimax": {
-      "dir": "D:/Github/crispz-minimax",
-      "url": "http://127.0.0.1:7868",
-      "czp": "D:/Github/crispz-minimax/czp.bat",
       "launch": true
     },
     "ideogram": {
       "dir": "D:/Github/crispz-ideogram",
-      "url": "http://127.0.0.1:7869",
+      "url": "http://127.0.0.1:7865",
       "czp": "D:/Github/crispz-ideogram/czp.bat",
+      "launch": true
+    },
+    "minimax": {
+      "dir": "D:/Github/crispz-minimax",
+      "url": "http://127.0.0.1:7866",
+      "czp": "D:/Github/crispz-minimax/czp.bat",
+      "launch": true
+    },
+    "studio": {
+      "dir": "D:/Github/crispz-studio",
+      "url": "http://127.0.0.1:7867",
+      "czp": "D:/Github/crispz-studio/czp.bat",
+      "launch": true
+    },
+    "krea2": {
+      "dir": "D:/Github/crispz-krea2",
+      "url": "http://127.0.0.1:7868",
+      "czp": "D:/Github/crispz-krea2/czp.bat",
+      "launch": true
+    },
+    "krea": {
+      "dir": "D:/Github/crispz-krea",
+      "url": "http://127.0.0.1:7869",
+      "czp": "D:/Github/crispz-krea/czp.bat",
       "launch": true
     },
     "fooocus2026": {

@@ -319,7 +319,7 @@ font-size:11px}
   <div class="jl" id="jglog"></div>
 </div>
 <div id="modal">
-  <div class="box" style="width:420px">
+  <div class="box" style="width:560px">
     <h3>⚙ Settings
       <button class="helpb" data-help="The settings dialog: the drawing engine is the crispz family app that generates panel images (its own app must run for the warm route); Ollama is the local AI used by the Improve button, the fun mode and this very helper — its address is local, and the model list comes from what is installed in Ollama.">?</button></h3>
     <div class="field">
@@ -327,11 +327,13 @@ font-size:11px}
       <select id="cfgengine" style="max-width:none;width:100%"></select>
     </div>
     <div class="field">
-      <span class="lbl">Engine apps — status, launch &amp; stop
-        <button class="helpb" data-help="Every configured crispz engine (klein, flux3, moss, minimax, ideogram, studio, qwen-edit…) with its live status. ▶ starts the engine's app from its install folder ('dir' in config.json) — the boot log goes to logs/&lt;engine&gt;.log and the first panel is slower while the model loads. One family app at a time on the GPU: launching an engine stops the one Comic Studio itself started; an app YOU started in a terminal is never touched. Generation does this automatically: pick any engine for a book and its app is started on demand.">?</button></span>
-      <div id="cfgengines" style="max-height:170px;overflow-y:auto;
-           border:1px solid var(--bd);border-radius:6px;padding:4px 8px">
-        <span class="hint">probing engines…</span>
+      <span class="lbl">Engine apps — edit, launch &amp; stop
+        <button class="helpb" data-help="Every crispz engine Comic Studio can drive (klein, flux3, moss, minimax, ideogram, studio, qwen-edit…), editable like in dataset-studio: URL = the app instance (give each engine ITS OWN port, the same as in dataset-studio so both studios see the same instances), Folder = its install dir so Comic Studio can ▶ start the app itself (boot log in logs/&lt;engine&gt;.log; the first panel is slower while the model loads), Python = optional explicit interpreter, auto-launch = allow that start during generation. One family app at a time on the GPU: launching an engine stops the one Comic Studio itself started; an app YOU started in a terminal is never touched. Changes are written on 💾 Save.">?</button></span>
+      <div id="cfgengines" style="max-height:300px;overflow-y:auto">
+        <span class="hint">loading engines…</span>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <button id="cfgaddeng">➕ Add engine</button>
       </div>
     </div>
     <div id="cfgbook" style="display:none">
@@ -2969,62 +2971,134 @@ async function openSettings(){
     renderBookModels(cur.model || '');
     $('cfgbookengine').onchange = () => renderBookModels('');
   }
+  renderEngineCards(res.engines_cfg || {});
   $('modal').classList.add('on');
-  renderEngineStatus();                    // async: the modal opens at once
+  refreshEngineDots();                     // async: the modal opens at once
 }
-async function renderEngineStatus(){
+/* Engine cards, the dataset-studio editor: Name / URL / Folder / Python /
+   auto-launch / Remove, written to config.json on 💾 Save - plus a live
+   status dot and ▶ Launch / ⏹ Stop per card. */
+function engCard(name, e){
+  const d = document.createElement('div');
+  d.className = 'engcard';
+  d.style.cssText = 'border:1px solid var(--bd);border-radius:6px;' +
+                    'padding:6px 8px;margin:6px 0';
+  d.innerHTML =
+    '<div class="row" style="align-items:center;gap:6px">' +
+    '<span class="dot st-empty engdot"></span>' +
+    '<input class="n" value="' + esc(name) + '" placeholder="name" ' +
+    'style="width:110px">' +
+    '<input class="u" value="' + esc(e.url || '') + '" ' +
+    'placeholder="http://127.0.0.1:7861" style="flex:1">' +
+    '<span class="engbtn"></span></div>' +
+    '<div class="row" style="align-items:center;gap:6px;margin-top:4px">' +
+    '<input class="d" value="' + esc(e.dir || '') + '" ' +
+    'placeholder="folder, e.g. D:/Github/crispz-klein" style="flex:1"></div>' +
+    '<div class="row" style="align-items:center;gap:6px;margin-top:4px">' +
+    '<input class="p" value="' + esc(e.python || '') + '" ' +
+    'placeholder="optional: explicit interpreter" style="flex:1">' +
+    '<label class="hint" style="white-space:nowrap"><input type="checkbox" ' +
+    'class="l"' + (e.launch !== false ? ' checked' : '') + '> auto-launch' +
+    '</label><button class="rm">Remove</button></div>' +
+    '<div class="hint engnote" style="margin-top:2px"></div>';
+  if(e.czp || e.tool){
+    d.querySelector('.engnote').textContent =
+      (e.czp ? 'has a czp (cold CLI fallback, kept on save)' : '') +
+      (e.tool ? (e.czp ? ' · ' : '') + 'expected tool: ' + e.tool : '');
+  }
+  d.querySelector('.rm').onclick = () => d.remove();
+  return d;
+}
+function renderEngineCards(cfg){
   const box = $('cfgengines');
-  box.innerHTML = '<span class="hint">probing engines…</span>';
+  box.innerHTML = '';
+  Object.entries(cfg || {}).forEach(([n, e]) =>
+    box.appendChild(engCard(n, e)));
+  if(!box.children.length)
+    box.innerHTML = '<span class="hint">(no engine yet — Add engine)</span>';
+}
+$('cfgaddeng').onclick = () =>
+  $('cfgengines').appendChild(engCard('', {url: 'http://127.0.0.1:7861',
+                                           launch: true}));
+async function refreshEngineDots(){
   let res = null;
   try{
     const r = await fetch('/api/engine_status', {method: 'POST',
       headers: {'Content-Type': 'application/json'}, body: '{}'});
     res = await r.json();
   }catch(_){ }
-  if(!res || !res.ok){
-    box.innerHTML = '<span class="hint">engine status unavailable</span>';
-    return;
-  }
-  box.innerHTML = (res.status || []).map(s => {
-    const dot = s.running
-      ? '<span class="dot ' + (s.tool_mismatch ? 'st-partial' : 'st-composed') + '"></span>'
-      : '<span class="dot st-empty"></span>';
-    let label = esc(s.name);
-    if(s.running){
-      label += ' <span class="hint">' + esc(s.tool || '?') +
+  if(!res || !res.ok) return;
+  const by = {};
+  (res.status || []).forEach(s => { by[s.name] = s; });
+  document.querySelectorAll('#cfgengines .engcard').forEach(card => {
+    const s = by[card.querySelector('.n').value.trim()];
+    if(!s) return;
+    const dot = card.querySelector('.engdot');
+    dot.className = 'dot engdot ' + (s.running
+      ? (s.tool_mismatch ? 'st-partial' : 'st-composed') : 'st-empty');
+    dot.title = s.running
+      ? (s.tool || '?') +
         (s.tool_mismatch ? ' — ANOTHER tool answers on this port' : '') +
-        (s.started_by_us ? ' · started by Comic Studio' : '') + '</span>';
-    }else{
-      label += ' <span class="hint">stopped' +
-        (s.launch_allowed ? '' : (s.czp ? ' · cold CLI only' : ' · no dir/czp configured')) +
-        '</span>';
-    }
-    const btn = s.running
+        (s.started_by_us ? ' · started by Comic Studio' : '')
+      : 'stopped';
+    const slot = card.querySelector('.engbtn');
+    slot.innerHTML = s.running
       ? (s.started_by_us
          ? '<button data-eng="' + esc(s.name) + '" data-act="stop">⏹ Stop</button>'
          : '')
       : (s.launch_allowed
          ? '<button data-eng="' + esc(s.name) + '" data-act="launch">▶ Launch</button>'
          : '');
-    return '<div class="row" style="align-items:center;gap:6px;margin:3px 0">' +
-      dot + '<span style="flex:1">' + label + '</span>' + btn + '</div>';
-  }).join('') || '<span class="hint">(no engine in config.json)</span>';
-  box.querySelectorAll('button[data-eng]').forEach(b => {
-    b.onclick = async () => {
-      const eng = b.dataset.eng, act = b.dataset.act;
+    const b = slot.querySelector('button');
+    if(b) b.onclick = async () => {
       b.disabled = true;
-      b.textContent = act === 'launch' ? '⏳ starting… (10-25 s)' : '⏳ stopping…';
-      const r = await api('engine_' + act, {engine: eng},
-        act === 'launch' ? 'Starting ' + eng + '… (its app boots, then the model loads at the first panel)'
-                         : 'Stopping ' + eng + '…');
+      b.textContent = b.dataset.act === 'launch'
+        ? '⏳ starting… (10-25 s)' : '⏳ stopping…';
+      const r = await api('engine_' + b.dataset.act, {engine: b.dataset.eng},
+        b.dataset.act === 'launch'
+          ? 'Starting ' + b.dataset.eng + '… (its app boots, then the model loads at the first panel)'
+          : 'Stopping ' + b.dataset.eng + '…');
       if(r && r.ok){
-        status(act === 'launch'
-          ? eng + ' is up' + (r.swapped ? ' (' + r.swapped + ' stopped to free the GPU)' : '')
-          : eng + ' stopped', 'ok');
+        status(b.dataset.act === 'launch'
+          ? b.dataset.eng + ' is up' +
+            (r.swapped ? ' (' + r.swapped + ' stopped to free the GPU)' : '')
+          : b.dataset.eng + ' stopped', 'ok');
       }
-      renderEngineStatus();
+      refreshEngineDots();
     };
   });
+}
+function collectEngineCards(){
+  /* -> {engines, errors[]}: the dataset-studio validations - a card with a
+     folder but no name is an error (it used to vanish silently), duplicate
+     names and shared ports are refused. */
+  const engines = {}, errs = [];
+  document.querySelectorAll('#cfgengines .engcard').forEach(card => {
+    const n = card.querySelector('.n').value.trim();
+    if(!n){
+      if(card.querySelector('.d').value.trim() ||
+         card.querySelector('.u').value.trim())
+        errs.push('an engine card has no name');
+      return;
+    }
+    if(engines[n]) errs.push('two engines are named ' + n);
+    engines[n] = {url: card.querySelector('.u').value.trim(),
+                  dir: card.querySelector('.d').value.trim(),
+                  python: card.querySelector('.p').value.trim(),
+                  launch: card.querySelector('.l').checked};
+  });
+  const byPort = {};
+  Object.entries(engines).forEach(([n, e]) => {
+    const m = String(e.url || '').match(/:(\d+)\/?$/);
+    if(!m) return;
+    (byPort[m[1]] = byPort[m[1]] || []).push(n);
+  });
+  Object.entries(byPort).forEach(([p, ns]) => {
+    if(ns.length > 1)
+      errs.push(ns.join(' and ') + ' share port ' + p +
+                ': give each engine its own port');
+  });
+  return {engines, errs};
 }
 async function renderBookModels(selected){
   const eng = $('cfgbookengine').value;
@@ -3482,8 +3556,15 @@ $('cfgtest').onclick = async () => {
   if(cfg) renderOllamaStatus(cfg.ollama_status);
 };
 $('cfgsave').onclick = async () => {
+  const cards = collectEngineCards();
+  if(cards.errs.length){
+    status('⚠️ Not saved: ' + cards.errs.join('; '), 'err');
+    return;                                // the modal stays open to fix it
+  }
+  const sel = $('cfgengine').value || null;
   const res = await api('save_config',
-    {engine: $('cfgengine').value || null,
+    {engines: cards.engines,
+     engine: (sel && cards.engines[sel]) ? sel : null,
      ollama: {url: $('cfgollamaurl').value,
               model: $('cfgollamamodel').value}}, 'Saving settings…');
   if(!res) return;
