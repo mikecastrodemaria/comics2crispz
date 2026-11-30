@@ -11,11 +11,11 @@ if not exist ".venv\Scripts\python.exe" (
 )
 REM requirements.txt changed since the last install (new optional deps such
 REM as rembg)? bring the venv up to date before serving.
-fc /b requirements.txt ".venvequirements.stamp" >nul 2>&1
+fc /b requirements.txt ".venv\requirements.stamp" >nul 2>&1
 if errorlevel 1 (
     echo [start] requirements.txt changed - updating the venv...
     ".venv\Scripts\python.exe" -m pip install -r requirements.txt --quiet
     if errorlevel 1 ( echo [start] pip install FAILED & exit /b 1 )
-    copy /y requirements.txt ".venvequirements.stamp" >nul
+    copy /y requirements.txt ".venv\requirements.stamp" >nul
 )
 ".venv\Scripts\python.exe" c2c_server.py --open %*
