@@ -96,13 +96,33 @@ engine. Every screenshot below comes from this exact flow.
 install.bat
 ```
 
-Edit `config.json`: each engine has the `url` of its running app (preferred
-route — warm model, shared GPU queue) and the `czp` path of its CLI (cold
-fallback). Start ONE family app (crispz-studio, krea2… whichever model you
-want to draw with) and check the wiring:
+Edit `config.json` (or use ⚙ Settings): each engine has the `url` of its
+app (preferred route — warm model, shared GPU queue), its install `dir`,
+and the `czp` path of its CLI (cold fallback). **The whole crispz family is
+supported**: crispz-klein, crispz-flux3, crispz-qwen-edit, crispz-studio,
+crispz-krea / krea2, crispz-moss, crispz-minimax, crispz-ideogram — plus
+Fooocus2026 (below). Capabilities differ per model family and are read live
+from `czp caps` / `cli_caps` (`edit`, `inpaint`, `img2img`, `faces`,
+`refs`…): a book can ask any engine, and what an engine cannot do is
+refused with a plain sentence, never silently.
+
+**You no longer need to start the engine yourself** (dataset-studio
+launcher): when a generation needs an engine whose app is not running,
+Comic Studio starts it from its `dir` — the port of `url` goes through
+`GRADIO_SERVER_PORT`, the boot log lands in `logs/<engine>.log`, and the
+first panel is slower while the model loads. One family app at a time on
+the GPU: launching an engine stops the one Comic Studio itself started
+(never an app you started in a terminal). ⚙ Settings lists every engine
+with its live status and ▶ Launch / ⏹ Stop buttons. Give each engine its
+own port (see `config-sample.json`: klein 7861, qwen-edit 7862, flux3
+7863, studio 7864, krea 7865, krea2 7866, moss 7867, minimax 7868,
+ideogram 7869) — if you start one by hand instead, run it with that port:
+`set GRADIO_SERVER_PORT=7861` before its `run.bat`.
+
+Check the wiring of any engine:
 
 ```bat
-D:\Github\crispz-krea2\czp.bat caps
+D:\Github\crispz-klein\czp.bat caps
 ```
 
 `"instance": {"running": true, …}` = ready.

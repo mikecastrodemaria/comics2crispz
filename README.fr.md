@@ -62,6 +62,15 @@ dernière installation : un ancien venv récupère les nouvelles dépendances to
 seul. Copier `config-sample.json` en `config.json` (local, gitignoré) et pointer
 les `engines` vers tes installations crispz.
 
+**Toute la famille crispz est supportée** — klein, flux3, qwen-edit, studio,
+krea/krea2, moss, minimax, ideogram, plus Fooocus2026 — et **plus besoin de
+lancer le moteur soi-même** : quand une génération a besoin d'un moteur
+éteint, Comic Studio démarre son app depuis son dossier (`dir` dans la
+config), un moteur à la fois sur le GPU (il n'arrête que l'app qu'il a
+lui-même lancée, jamais la tienne). Statut, ▶ Launch et ⏹ Stop par moteur
+dans ⚙ Settings ; log de boot dans `logs/<moteur>.log` ; un port dédié par
+moteur (voir `config-sample.json`).
+
 ## L'UI — quatre modes
 
 - **Flatplan (chemin de fer)** : doubles pages en regard (la page de droite

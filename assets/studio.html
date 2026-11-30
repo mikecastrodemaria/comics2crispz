@@ -326,6 +326,14 @@ font-size:11px}
       <span class="lbl">Drawing engine (which crispz app draws the panels)</span>
       <select id="cfgengine" style="max-width:none;width:100%"></select>
     </div>
+    <div class="field">
+      <span class="lbl">Engine apps — status, launch &amp; stop
+        <button class="helpb" data-help="Every configured crispz engine (klein, flux3, moss, minimax, ideogram, studio, qwen-edit…) with its live status. ▶ starts the engine's app from its install folder ('dir' in config.json) — the boot log goes to logs/&lt;engine&gt;.log and the first panel is slower while the model loads. One family app at a time on the GPU: launching an engine stops the one Comic Studio itself started; an app YOU started in a terminal is never touched. Generation does this automatically: pick any engine for a book and its app is started on demand.">?</button></span>
+      <div id="cfgengines" style="max-height:170px;overflow-y:auto;
+           border:1px solid var(--bd);border-radius:6px;padding:4px 8px">
+        <span class="hint">probing engines…</span>
+      </div>
+    </div>
     <div id="cfgbook" style="display:none">
       <div class="field">
         <span class="lbl">THIS book's engine
@@ -2962,6 +2970,61 @@ async function openSettings(){
     $('cfgbookengine').onchange = () => renderBookModels('');
   }
   $('modal').classList.add('on');
+  renderEngineStatus();                    // async: the modal opens at once
+}
+async function renderEngineStatus(){
+  const box = $('cfgengines');
+  box.innerHTML = '<span class="hint">probing engines…</span>';
+  let res = null;
+  try{
+    const r = await fetch('/api/engine_status', {method: 'POST',
+      headers: {'Content-Type': 'application/json'}, body: '{}'});
+    res = await r.json();
+  }catch(_){ }
+  if(!res || !res.ok){
+    box.innerHTML = '<span class="hint">engine status unavailable</span>';
+    return;
+  }
+  box.innerHTML = (res.status || []).map(s => {
+    const dot = s.running
+      ? '<span class="dot ' + (s.tool_mismatch ? 'st-partial' : 'st-composed') + '"></span>'
+      : '<span class="dot st-empty"></span>';
+    let label = esc(s.name);
+    if(s.running){
+      label += ' <span class="hint">' + esc(s.tool || '?') +
+        (s.tool_mismatch ? ' — ANOTHER tool answers on this port' : '') +
+        (s.started_by_us ? ' · started by Comic Studio' : '') + '</span>';
+    }else{
+      label += ' <span class="hint">stopped' +
+        (s.launch_allowed ? '' : (s.czp ? ' · cold CLI only' : ' · no dir/czp configured')) +
+        '</span>';
+    }
+    const btn = s.running
+      ? (s.started_by_us
+         ? '<button data-eng="' + esc(s.name) + '" data-act="stop">⏹ Stop</button>'
+         : '')
+      : (s.launch_allowed
+         ? '<button data-eng="' + esc(s.name) + '" data-act="launch">▶ Launch</button>'
+         : '');
+    return '<div class="row" style="align-items:center;gap:6px;margin:3px 0">' +
+      dot + '<span style="flex:1">' + label + '</span>' + btn + '</div>';
+  }).join('') || '<span class="hint">(no engine in config.json)</span>';
+  box.querySelectorAll('button[data-eng]').forEach(b => {
+    b.onclick = async () => {
+      const eng = b.dataset.eng, act = b.dataset.act;
+      b.disabled = true;
+      b.textContent = act === 'launch' ? '⏳ starting… (10-25 s)' : '⏳ stopping…';
+      const r = await api('engine_' + act, {engine: eng},
+        act === 'launch' ? 'Starting ' + eng + '… (its app boots, then the model loads at the first panel)'
+                         : 'Stopping ' + eng + '…');
+      if(r && r.ok){
+        status(act === 'launch'
+          ? eng + ' is up' + (r.swapped ? ' (' + r.swapped + ' stopped to free the GPU)' : '')
+          : eng + ' stopped', 'ok');
+      }
+      renderEngineStatus();
+    };
+  });
 }
 async function renderBookModels(selected){
   const eng = $('cfgbookengine').value;

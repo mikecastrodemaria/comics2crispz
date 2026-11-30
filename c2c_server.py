@@ -114,6 +114,43 @@ class Studio:
                                                          None)
         return name, self.engines.get(name)
 
+    def _ensure_engine(self, name, eng, warnings=None):
+        """Make the engine reachable BEFORE a run (the dataset-studio
+        launcher): when nothing answers at its url and the engine has an
+        install folder, its app is started here - stopping only a child
+        Comic Studio itself started on another engine (one family app at a
+        time on the GPU). An app the user started is never touched (the
+        tool-identity guard of the ops refuses politely instead). With no
+        launcher but a czp, the ops' cold CLI path still applies, so this
+        only fails when there is truly no route."""
+        if eng is None:
+            return {"ok": False,
+                    "error": f"no engine '{name}' (config.json 'engines')"}
+        if not hasattr(eng, "alive") or eng.alive():
+            return {"ok": True}
+        if getattr(eng, "dir", "") and getattr(eng, "launch_allowed", False):
+            _e, r = c2c_engines.ensure(self.engines, name, swap=True)
+            if r.get("ok"):
+                if warnings is not None:
+                    if r.get("swapped"):
+                        warnings.append(
+                            f"engine '{r['swapped']}' (started by Comic "
+                            f"Studio) was stopped to free the GPU for "
+                            f"'{name}'")
+                    if r.get("started"):
+                        warnings.append(
+                            f"engine '{name}' was started by Comic Studio "
+                            f"(log: logs/{name}.log) - the model loads at "
+                            f"the first panel, so it takes longer")
+                return {"ok": True}
+            if not (getattr(eng, "czp", None) and os.path.isfile(eng.czp)):
+                return {"ok": False, "error": r.get("error")}
+            if warnings is not None:
+                warnings.append(f"could not start '{name}' "
+                                f"({r.get('error')}); falling back to its "
+                                f"cold CLI")
+        return {"ok": True}
+
     def _letter_kit(self, project):
         """(face_detector, char_embeddings) for face-aware lettering, served
         by the default engine's running instance (cli_faces endpoint of the
@@ -249,9 +286,44 @@ class Studio:
                 json.dump(cfg, f, indent=2, ensure_ascii=False)
             os.replace(tmp, CONFIG_PATH)
             self.config = cfg
-            self.engines = c2c_engines.load_engines(cfg)
+            # previous= : a child we started survives the settings save
+            self.engines = c2c_engines.load_engines(cfg,
+                                                    previous=self.engines)
         return {"ok": True, "engine": cfg.get("engine"),
                 "ollama": cfg.get("ollama") or {}}
+
+    def op_engine_status(self, _data):
+        """One row per configured engine for the ⚙ dialog: running or not,
+        which tool actually answers, and whether Comic Studio can
+        launch/stop it (dataset-studio launcher)."""
+        return {"ok": True, "engine": self.config.get("engine"),
+                "status": [e.status() for e in self.engines.values()]}
+
+    def op_engine_launch(self, data):
+        """▶ Launch an engine's app (its 'dir' in config.json). Stops the
+        child Comic Studio itself started on another engine first (one
+        family app at a time on the GPU); an app the user started is never
+        touched. Blocking: returns once cli_caps answers (10-25 s cold)."""
+        name = str(data.get("engine") or "").strip()
+        eng, r = c2c_engines.ensure(self.engines, name, swap=True)
+        out = {"ok": bool(r.get("ok"))}
+        for k in ("started", "swapped", "message", "error"):
+            if k in r:
+                out[k] = r[k]
+        if eng is not None:
+            out["status"] = eng.status()
+        return out
+
+    def op_engine_stop(self, data):
+        """⏹ Stop the engine app Comic Studio started (never someone
+        else's session)."""
+        eng = self.engines.get(str(data.get("engine") or "").strip())
+        if eng is None:
+            return {"ok": False, "error": "unknown engine"}
+        r = eng.stop()
+        r.setdefault("ok", False)
+        r["status"] = eng.status()
+        return r
 
     # Cycle de gabarits varies pour "ajouter N planches" (structure de
     # depart): alternance large/dense, jamais deux fois le meme d'affilee.
@@ -1317,6 +1389,10 @@ class Studio:
                     "error": f"no engine '{name}' (config.json 'engines')"}
         if not hasattr(eng, "edit"):
             return {"ok": False, "error": f"engine '{name}' cannot edit"}
+        lw = []
+        ens = self._ensure_engine(name, eng, lw)
+        if not ens.get("ok"):
+            return {"ok": False, "engine": name, "error": ens.get("error")}
         panel = cz_comic.find_panel(project, cid, pid, pnid)
         src = panel.get("image")
         if not (src and os.path.isfile(src)):
@@ -1342,7 +1418,7 @@ class Studio:
                                   face_detector=fd, char_embeddings=emb)
         idx = c2c_state.book_index(project, self.dir)
         idx.update({"engine": name, "edited": pnid,
-                    "warnings": res.get("warnings") or []})
+                    "warnings": lw + (res.get("warnings") or [])})
         return idx
 
     def op_vary_panel(self, data):
@@ -1367,6 +1443,10 @@ class Studio:
         if eng is None or not hasattr(eng, "upscale"):
             return {"ok": False,
                     "error": f"no engine '{name}' able to refine images"}
+        lw = []
+        ens = self._ensure_engine(name, eng, lw)
+        if not ens.get("ok"):
+            return {"ok": False, "engine": name, "error": ens.get("error")}
         panel = cz_comic.find_panel(project, cid, pid, pnid)
         src = panel.get("image")
         if not (src and os.path.isfile(src)):
@@ -1395,7 +1475,7 @@ class Studio:
                                   face_detector=fd, char_embeddings=emb)
         idx = c2c_state.book_index(project, self.dir)
         idx.update({"engine": name, "varied": pnid, "strength": strength,
-                    "warnings": res.get("warnings") or []})
+                    "warnings": lw + (res.get("warnings") or [])})
         return idx
 
     def op_inpaint_panel(self, data):
@@ -1431,6 +1511,10 @@ class Studio:
         if eng is None or not hasattr(eng, "inpaint"):
             return {"ok": False,
                     "error": f"no engine '{name}' able to inpaint"}
+        lw = []
+        ens = self._ensure_engine(name, eng, lw)
+        if not ens.get("ok"):
+            return {"ok": False, "engine": name, "error": ens.get("error")}
         panel = cz_comic.find_panel(project, cid, pid, pnid)
         src = panel.get("image")
         if not (src and os.path.isfile(src)):
@@ -1491,7 +1575,7 @@ class Studio:
         idx = c2c_state.book_index(project, self.dir)
         idx.update({"engine": name, "inpainted": pnid, "strength": strength,
                     "seed_used": res.get("seed_used"),
-                    "warnings": extra + (res.get("warnings") or [])})
+                    "warnings": lw + extra + (res.get("warnings") or [])})
         return idx
 
     def op_restore_panel(self, data):
@@ -1543,6 +1627,9 @@ class Studio:
         prj["page"] = pg
         from PIL import Image
         done_up, warnings, missing = 0, [], 0
+        ens = self._ensure_engine(name, eng, warnings)
+        if not ens.get("ok"):
+            return {"ok": False, "engine": name, "error": ens.get("error")}
         out_dir = os.path.join(self.dir, "print")
         folios = c2c_state._folios(prj)
         numbers = bool(pg.get("page_numbers", False))
@@ -1642,6 +1729,10 @@ class Studio:
             return {"ok": False,
                     "error": f"no engine '{name}' (config.json 'engines')"}
         done, warnings = [], []
+        ens = self._ensure_engine(name, eng, warnings)
+        if not ens.get("ok"):
+            return {"ok": False, "engine": name, "generated": done,
+                    "error": ens.get("error")}
         # divergence de modele: le livre a un modele voulu, l'instance en a
         # un autre charge -> on PREVIENT (jamais de swap sous les pieds)
         want = ((project.get("engine") or {}).get("model") or "").strip()
@@ -2256,6 +2347,15 @@ def main(argv=None):
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        # Engine apps WE launched stop with the server (a user-started app
+        # is never touched). A child that must survive can be adopted back
+        # on the next start through its pid file anyway.
+        try:
+            c2c_engines.stop_all(Handler.studio.engines
+                                 if Handler.studio else {})
+        except Exception:
+            pass
     return 0
 
 
