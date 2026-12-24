@@ -101,7 +101,7 @@ app (preferred route — warm model, shared GPU queue), its install `dir`,
 and the `czp` path of its CLI (cold fallback). **The whole crispz family is
 supported**: crispz-klein, crispz-flux3, crispz-qwen-edit, crispz-studio,
 crispz-krea / krea2, crispz-moss, crispz-minimax, crispz-ideogram — plus
-Fooocus2026 (below). Capabilities differ per model family and are read live
+crispz-sdxl, formerly Fooocus2026 (below). Capabilities differ per model family and are read live
 from `czp caps` / `cli_caps` (`edit`, `inpaint`, `img2img`, `faces`,
 `refs`…): a book can ask any engine, and what an engine cannot do is
 refused with a plain sentence, never silently.
@@ -127,14 +127,16 @@ D:\Github\crispz-klein\czp.bat caps
 
 `"instance": {"running": true, …}` = ready.
 
-**Fooocus2026 as an engine.** The SDXL fork
-[Fooocus2026](https://github.com/mikecastrodemaria/Fooocus2026) speaks the same
+**crispz-sdxl as an engine (formerly Fooocus2026).** The SDXL fork of Fooocus,
+[crispz-sdxl](https://github.com/mikecastrodemaria/crispz-sdxl), speaks the same
 protocol (`czp.bat` at its root). Declare it with its `czp` path only —
 `"fooocus2026": {"czp": "D:/Github/Fooocus2026/czp.bat"}` — and its czp finds the
 running Fooocus by itself. There is no `url`: Fooocus runs Gradio 3, the direct
 route speaks Gradio 4/5. Fooocus has no instruction edit (`supports.edit` false)
 and no face detector for balloons (`supports.faces` false): balloons use the
-fallback placement.
+fallback placement. The engine identifier is still `fooocus2026`, so an existing
+config needs no change; `czp` is the path of your own clone, whatever its folder
+name.
 
 ### 1b. Pick the book format
 

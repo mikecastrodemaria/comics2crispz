@@ -63,7 +63,7 @@ seul. Copier `config-sample.json` en `config.json` (local, gitignoré) et pointe
 les `engines` vers tes installations crispz.
 
 **Toute la famille crispz est supportée** — klein, flux3, qwen-edit, studio,
-krea/krea2, moss, minimax, ideogram, plus Fooocus2026 — et **plus besoin de
+krea/krea2, moss, minimax, ideogram, plus crispz-sdxl (ex-Fooocus2026) — et **plus besoin de
 lancer le moteur soi-même** : quand une génération a besoin d'un moteur
 éteint, Comic Studio démarre son app depuis son dossier (`dir` dans la
 config), un moteur à la fois sur le GPU (il n'arrête que l'app qu'il a
