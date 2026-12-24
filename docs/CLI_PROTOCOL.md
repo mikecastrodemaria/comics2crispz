@@ -209,7 +209,8 @@ config-driven on crispz-studio (`zimage_omni_model`).
 - The remote route speaks to the Gradio endpoints in **plain HTTP (urllib)**
   — no gradio_client dependency.
 - Spec files may carry a UTF-8 BOM (PowerShell `-Encoding utf8`): accepted.
-- **Fooocus2026** (SDXL, Gradio 3.41) speaks the protocol since its custom-26:
+- **crispz-sdxl** (formerly Fooocus2026, identifier still `fooocus2026`; SDXL,
+  Gradio 3.41) speaks the protocol since its custom-26:
   `czp.bat` + hidden `cli_caps` / `cli_gen` endpoints reached with
   `POST /run/<name>` (Gradio 3 has no `/gradio_api/call`). Declare it in
   comics2crispz with its `czp` path only

@@ -5,7 +5,7 @@
 **comics2crispz** turns a script into a comic book: chapters, a flatplan of facing
 pages, panels drawn by a local image model, balloons lettered in place, a print-ready
 PDF. It draws nothing itself: it drives the crispz studios already on your machine
-(crispz-studio, crispz-klein, crispz-flux3, crispz-qwen-edit, Fooocus2026...) through a
+(crispz-studio, crispz-klein, crispz-flux3, crispz-qwen-edit, crispz-sdxl...) through a
 small JSON protocol, so the GPU is shared and the model stays warm. Pure Python, runs
 on CPU.
 
